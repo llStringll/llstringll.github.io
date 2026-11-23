@@ -32,6 +32,20 @@
   a:hover{color:var(--accent)}
   .work{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:16px 18px}
   .work small{display:block;color:var(--muted);margin-top:6px;font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+  .stats div{background:var(--card);padding:14px 16px}
+  .stats b{display:block;font:600 clamp(18px,5vw,24px)/1.2 'JetBrains Mono',monospace;letter-spacing:-.02em;color:var(--accent)}
+  .stats span{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:4px}
+  .reads{display:grid;gap:10px;margin-top:16px}
+  a.read{display:flex;align-items:center;gap:16px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 18px;text-decoration:none;transition:border-color .15s}
+  a.read:hover{border-color:var(--accent);color:var(--fg)}
+  a.read .k{font:600 11px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+  a.read .t{flex:1;min-width:0}
+  a.read .t b{display:block;font-weight:500;margin-top:2px}
+  a.read .t small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:4px}
+  a.read img{width:54px;height:auto;flex:none;border:1px solid var(--line);border-radius:4px;display:block}
+  a.read .arr{color:var(--muted);font:14px 'JetBrains Mono',monospace;flex:none}
+  a.read:hover .arr{color:var(--accent)}
   ul.links{list-style:none;display:flex;flex-wrap:wrap;gap:8px}
   ul.links a{display:inline-block;padding:7px 14px;border:1px solid var(--line);border-radius:999px;
     text-decoration:none;font:13px 'JetBrains Mono',monospace;background:var(--card)}
@@ -50,6 +64,28 @@
     <h2>About</h2>
     <p>ML/DL engineer in the industry by day, independent AI researcher by night. I build production ML systems — document AI, voice and payments, LLM platforms — on a background in mathematical analysis, with research stints at CERN and IIT Mandi.</p>
     <p>Research interests: biologically plausible conversational agents, loss-landscape analysis, causal inference. I believe consciousness is hierarchical and arises through superposition collapses.</p>
+  </section>
+
+  <section id="adia">
+    <h2>ADIA Lab Structural Break Challenge · 2026</h2>
+    <div class="stats">
+      <div><b>#36</b><span>of ~1,690 teams</span></div>
+      <div><b>top 2%</b><span>final private board</span></div>
+      <div><b>65.31%</b><span>time-stratified AUC</span></div>
+    </div>
+    <p>The Real-Time Edition, run by CrunchDAO: ten thousand time series, each revealed one point at a time. After every point the model has to say how likely it is that the series has already broken, using only the past and a constant amount of work per step. It was my first competition, and I joined in week 16 of 21.</p>
+    <p>What worked in the end was plain: fit a model of &ldquo;normal&rdquo; to each series&rsquo; own history, then keep testing the live stream against it. What I learned most from was everything that didn&rsquo;t work, and how long it took to build an instrument that could tell the difference. The poster was selected for the ADIA Lab Symposium 2026 in Abu Dhabi.</p>
+    <div class="reads">
+      <a class="read" href="/adia/anatomy-of-a-false-positive/">
+        <div class="t"><span class="k">Write-up</span><b>Anatomy of a False Positive</b><small>Thirty candidates, one significant result that turned out to be noise, a retracted headline, and why a wide feature bank shrugs off every repair.</small></div>
+        <span class="arr">&rarr;</span>
+      </a>
+      <a class="read" href="/adia/adia-poster-harshveer.pdf" target="_blank" rel="noopener">
+        <img src="/adia/poster-preview.png" alt="" width="54" height="76" loading="lazy">
+        <div class="t"><span class="k">Poster</span><b>Know what normal looks like</b><small>The final method on one page: what moved the score in the last week, and the gap to the leaders.</small></div>
+        <span class="arr">&nearr;</span>
+      </a>
+    </div>
   </section>
 
   <section>

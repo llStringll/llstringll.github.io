@@ -1,0 +1,1452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomy of a False Positive · Harshveer Singh</title>
+<meta name="description" content="Notes from the ADIA Lab Structural Break Challenge (Real-Time Edition): thirty feature candidates, one significant result that was noise, and what the instrument could and could not resolve.">
+<meta property="og:title" content="Anatomy of a False Positive">
+<meta property="og:description" content="ADIA Lab Structural Break Challenge · Real-Time Edition — a lab notebook of what failed and why.">
+<meta property="og:url" content="https://llstringll.github.io/adia/anatomy-of-a-false-positive/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f5f1;--fg:#14161a;--muted:#6b6f76;--line:#e4e2dc;--accent:#1f6f4a;--card:#fff}
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#0d0f12;--fg:#e9eaec;--muted:#8a8f98;--line:#23272e;--accent:#5fd49a;--card:#15181d}
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{background:var(--bg);color:var(--fg);font:16px/1.7 Inter,system-ui,sans-serif;padding:0 16px}
+  main{max-width:720px;margin:0 auto;padding:40px 0 48px}
+  .mono{font-family:'JetBrains Mono',monospace}
+  a{color:var(--fg);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+  a:hover{color:var(--accent)}
+  .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:13px 'JetBrains Mono',monospace;margin-bottom:56px}
+  .top a{color:var(--muted);text-decoration:none}
+  .top a:hover{color:var(--accent)}
+  .prompt{color:var(--accent);font-size:13px}
+  .prompt::after{content:"▍";animation:b 1s steps(1) infinite;margin-left:2px}
+  @keyframes b{50%{opacity:0}}
+  @media (prefers-reduced-motion: reduce){.prompt::after{animation:none}}
+  .eyebrow{font:600 12px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  h1{font-size:clamp(32px,7vw,46px);font-weight:600;letter-spacing:-.02em;line-height:1.12;margin:10px 0 18px;text-wrap:balance}
+  .lede{font-size:18px;line-height:1.6;color:var(--fg)}
+  ul.chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+  ul.chips li{padding:5px 12px;border:1px solid var(--line);border-radius:999px;font:12px 'JetBrains Mono',monospace;background:var(--card);color:var(--muted)}
+  .note{margin-top:28px;border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--card);border-radius:0 12px 12px 0;padding:14px 18px;font-size:14.5px;line-height:1.6}
+  .note b{font-weight:600}
+  details.toc{margin-top:28px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  details.toc summary{cursor:pointer;padding:12px 18px;font:13px 'JetBrains Mono',monospace;color:var(--muted);list-style:none}
+  details.toc summary::-webkit-details-marker{display:none}
+  details.toc summary::before{content:"+ ";color:var(--accent)}
+  details.toc[open] summary::before{content:"- "}
+  details.toc ol{padding:0 18px 14px 40px;font-size:14px;line-height:1.5}
+  details.toc li{margin:6px 0;color:var(--muted)}
+  details.toc a{text-decoration:none}
+  article{margin-top:8px}
+  article .eyebrow{margin-top:64px;color:var(--accent)}
+  article h2{font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.25;margin:8px 0 16px;text-wrap:balance;scroll-margin-top:20px}
+  article p{margin-top:14px}
+  article ul,article ol{margin:14px 0 0 22px}
+  article li{margin-top:6px}
+  article strong{font-weight:600}
+  code{font:.86em 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  blockquote{margin-top:20px;border-left:3px solid var(--accent);background:var(--card);border-radius:0 12px 12px 0;padding:14px 18px}
+  blockquote p{margin-top:0}
+  .tbl{margin-top:18px;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.45;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font:600 11px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  article p.cap{font-size:13.5px;line-height:1.55;color:var(--muted);margin-top:10px}
+  .rows{margin-top:18px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  .row{display:grid;grid-template-columns:minmax(120px,1fr) 76px 1.4fr;gap:14px;align-items:baseline;padding:10px 16px;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .k{font:12.5px 'JetBrains Mono',monospace;color:var(--muted)}
+  .row b{font:600 15px 'JetBrains Mono',monospace;text-align:right;font-variant-numeric:tabular-nums}
+  .row .n{font-size:13.5px;color:var(--muted)}
+  @media (max-width:560px){.row{grid-template-columns:1fr 70px}.row .n{grid-column:1/-1}}
+  footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font:12px 'JetBrains Mono',monospace;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <nav class="top"><a href="/">&larr; harshveer singh</a><a href="/adia/adia-poster-harshveer.pdf" target="_blank" rel="noopener">poster (pdf) &nearr;</a></nav>
+
+  <p class="prompt mono">&gt; cat anatomy-of-a-false-positive.md</p>
+  <p class="eyebrow" style="margin-top:22px">ADIA Lab Structural Break Challenge · Real-Time Edition</p>
+  <h1>Anatomy of a False Positive</h1>
+  <p class="lede">Thirty feature candidates were tested against a cross-sectional AUC metric. Exactly one ever cleared significance, and it was noise. Nine measured defects in the feature construction returned nothing between them, because a wide correlated bank routes around its own defects. The first thing that did clear the full rule — a paired interval clear of zero and the sign holding on disjoint halves — was not a feature at all but a second model class on the same matrix, worth <strong>+0.40</strong> locally — and <strong>−0.37</strong> on the cloud's 10,000 test series. A candidate that cleared every rule this project could apply locally reversed sign on the measurement that counts. The infinite-data ceiling this page once reported has been withdrawn: remeasured on the shipped configuration, the learning curve does not identify an asymptote.</p>
+  <ul class="chips"><li>10,000 training series</li><li>1,728 features</li><li>~30 feature candidates</li><li>28 submissions</li><li>1 retracted headline</li><li>2 structural reversals</li></ul>
+
+  <p class="note"><b>Where this sits.</b> Written through 22 September 2026, nine days before the deadline. It covers the first month: one wide feature bank, the measuring instrument, and everything that failed against it. The final week replaced the single model described here with a handful of separately trained ones, each testing the live stream against a model of the series&rsquo; own history, and finished at <b>65.31%</b> on the private board &mdash; <b>rank 36 of ~1,690, top 2%</b>. That part is on <a href="/adia/adia-poster-harshveer.pdf" target="_blank" rel="noopener">the poster</a>.</p>
+
+  <details class="toc">
+    <summary>contents &middot; 26 sections</summary>
+    <ol>
+      <li><a href="#one-candidate-cleared-the-bar-and-it-flipped-sign-on-indepen">One candidate cleared the bar, and it flipped sign on independent data</a></li>
+      <li><a href="#most-of-the-project-s-verdicts-were-recorded-below-the-noise">Most of the project's verdicts were recorded below the noise floor</a></li>
+      <li><a href="#a-row-level-split-inflated-a-gate-by-0-21-auc">A row-level split inflated a gate by 0.21 AUC</a></li>
+      <li><a href="#performance-is-bounded-by-series-count-and-the-corpus-is-fix">Performance is bounded by series count, and the corpus is fixed</a></li>
+      <li><a href="#the-feature-bank-sits-at-a-stationary-point-in-feature-count">The feature bank sits at a stationary point in feature count</a></li>
+      <li><a href="#four-things-the-data-is-not">Four things the data is not</a></li>
+      <li><a href="#what-ar-garch-cannot-reproduce-about-the-real-process">What AR–GARCH cannot reproduce about the real process</a></li>
+      <li><a href="#the-model-s-power-is-cross-channel-and-it-widens-with-elapse">The model's power is cross-channel, and it widens with elapsed</a></li>
+      <li><a href="#a-wide-correlated-bank-routes-around-structural-defects">A wide correlated bank routes around structural defects</a></li>
+      <li><a href="#two-measurements-say-the-loss-is-in-the-task-not-the-model">Two measurements say the loss is in the task, not the model</a></li>
+      <li><a href="#the-ceiling-this-document-was-built-around-does-not-exist">The ceiling this document was built around does not exist</a></li>
+      <li><a href="#every-candidate-and-how-it-ended">Every candidate, and how it ended</a></li>
+      <li><a href="#what-would-have-been-done-differently">What would have been done differently</a></li>
+      <li><a href="#the-false-positive-had-a-diagnosable-cause-and-fixing-it-was">The false positive had a diagnosable cause, and fixing it was worth a tenth of a point</a></li>
+      <li><a href="#the-public-sample-s-own-noise-measured-directly">The public sample's own noise, measured directly</a></li>
+      <li><a href="#the-first-candidate-to-clear-the-bar-was-not-a-feature-it-wa">The first candidate to clear the bar was not a feature. It was a second learner — and it did not transfer.</a></li>
+      <li><a href="#the-largest-signal-in-the-data-is-one-the-harness-correctly">The largest signal in the data is one the harness correctly hides</a></li>
+      <li><a href="#a-survival-prior-a-shift-and-a-stale-cache-each-checked-none">A survival prior, a shift, and a stale cache — each checked, none survived</a></li>
+      <li><a href="#bank-width-may-be-costing-us-not-merely-failing-to-help">Bank width may be costing us, not merely failing to help</a></li>
+      <li><a href="#one-disagreement-that-did-not-dissolve">One disagreement that did not dissolve</a></li>
+      <li><a href="#nine-repairs-as-inventory-the-theory-held-and-the-bank-still">Nine repairs as inventory: the theory held, and the bank still won</a></li>
+      <li><a href="#a-140-column-projection-keeps-the-bank-s-level-and-loses-its">A 140-column projection keeps the bank's level and loses its absorption</a></li>
+      <li><a href="#the-instrument-is-three-times-less-precise-for-structural-ch">The instrument is three times less precise for structural changes than it reports</a></li>
+      <li><a href="#bounded-before-it-started-three-independent-ways">Bounded before it started, three independent ways</a></li>
+      <li><a href="#for-whoever-continues-this">For whoever continues this</a></li>
+      <li><a href="#where-the-external-numbers-came-from">Where the external numbers came from</a></li>
+    </ol>
+  </details>
+
+  <article>
+<p class="eyebrow">The result</p>
+<h2 id="one-candidate-cleared-the-bar-and-it-flipped-sign-on-indepen">One candidate cleared the bar, and it flipped sign on independent data</h2>
+<p>A block of 11 features derived from the mixture Shiryaev–Roberts recursion measured <strong>+0.203 TS‑AUC</strong> against a paired bootstrap over all 10,000 series, with a 95% interval of <code>[+0.007, +0.398]</code>. It excluded zero. It was the only candidate in the project that ever did.</p>
+<p>Re-run on the same 10,000 series with a fresh fold assignment, it held its sign at +0.092 — which felt like replication and was not, because both estimates draw on the same series and therefore share their sampling noise. Only a disjoint split tests replication. Splitting the corpus into two halves that share no series:</p>
+<div class="rows"><div class="row"><span class="k">full 10k · fold seed 0</span><b>+0.197</b><span class="n">reported as significant, CI [+0.007, +0.398]</span></div>
+<div class="row"><span class="k">full 10k · fold seed 1</span><b>+0.092</b><span class="n">same series, new folds — agreement here means little</span></div>
+<div class="row"><span class="k">disjoint half A</span><b>+0.142</b><span class="n">n = 5,000, CI [−0.163, +0.421]</span></div>
+<div class="row"><span class="k">disjoint half B</span><b>−0.167</b><span class="n">n = 5,000, CI [−0.449, +0.147] — sign flip</span></div>
+</div>
+<blockquote>
+<p><strong>The harness fixed power. It did not fix selection.</strong> Under a global null, the maximum of 25 estimates each carrying a standard error near 0.10 is expected around +0.20 — which is what this candidate read, and precisely the threshold at which a single-comparison interval starts excluding zero.</p>
+</blockquote>
+<p class="eyebrow">Instrument</p>
+<h2 id="most-of-the-project-s-verdicts-were-recorded-below-the-noise">Most of the project's verdicts were recorded below the noise floor</h2>
+<p>The metric is a cross-sectional AUC computed among the series alive at each online step, weighted by <code>w(t) = n_pos(t)·n_neg(t)</code>. It is exactly pairwise concordance over (positive, negative) pairs formed <em>within</em> one time step, which yields an exact pointwise surrogate: weight positives by <code>n_neg(t)</code> and negatives by <code>n_pos(t)</code>.</p>
+<p>For most of the project, candidates were judged on a 2,500-series validation split. That harness cannot resolve the effects being looked for.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Harness</th>
+<th>Paired resolution</th>
+<th>Absolute resolution</th>
+<th>Can it see +0.2?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2,500-series split</td>
+<td>±0.60 to ±1.20</td>
+<td>±0.90</td>
+<td>no</td>
+</tr>
+<tr>
+<td>10,000-series OOF</td>
+<td>±0.19</td>
+<td>±0.95</td>
+<td>marginally</td>
+</tr>
+<tr>
+<td>cloud submission</td>
+<td>±0.50</td>
+<td>±0.50</td>
+<td>no</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Paired comparisons are five times more precise than absolute ones on the same data, which is why single-split absolute numbers misled repeatedly while paired differences stayed usable.</p>
+<p>Re-judging three candidates that had been retired on the small harness reversed all three point estimates. None of them was ever a measurement.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Verdict at n=2,500</th>
+<th>At n=10,000</th>
+<th>95% CI</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rolling min/max</td>
+<td>−0.03</td>
+<td>+0.149</td>
+<td>[−0.115, +0.426]</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>PIT tail channels</td>
+<td>−0.04</td>
+<td>+0.168</td>
+<td>[−0.050, +0.361]</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>Shiryaev–Roberts</td>
+<td>−0.03</td>
+<td>+0.203</td>
+<td>[+0.007, +0.398]</td>
+<td>retracted</td>
+</tr>
+</tbody>
+</table></div>
+<p class="eyebrow">Leakage</p>
+<h2 id="a-row-level-split-inflated-a-gate-by-0-21-auc">A row-level split inflated a gate by 0.21 AUC</h2>
+<p>A discriminator was built to test whether synthetic series could be told from real ones, as a gate on a ten-day modelling effort. Each series contributed 24 feature rows, and the train/validation split was drawn <em>over rows</em>. Since every row of a series carries that series' label, the classifier could score a validation row by recognising which series it came from rather than by telling the two distributions apart.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Generator variant</th>
+<th>Row-level split</th>
+<th>Series-level split</th>
+<th>Inflation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>block/iid bootstrap</td>
+<td>0.877</td>
+<td>0.670</td>
+<td>0.207</td>
+</tr>
+<tr>
+<td>parametric skew-t</td>
+<td>0.904</td>
+<td>0.752</td>
+<td>0.152</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The uncorrected figure would have cancelled the effort outright; the corrected one puts the generator in the partially-faithful band.</p>
+<p>This prompted an audit of every train/validation and fold split in the codebase. All five load-bearing harnesses split by series; the defect was confined to the one place it was found. Had the main harness shared it, the significant result above would have been an artefact rather than merely noise.</p>
+<p>A competitor later proposed a stricter rule than series-level splitting: no quantity computed on the training half may touch the scoring half, <em>including</em> the fold-invariant ones normally treated as harmless — global normalisation constants, null quantiles estimated pooled, feature scalers. He reported that enforcing it cost him roughly a point of apparent performance, all of which had been fictitious. Re-auditing this codebase under that rule found it already satisfied: every null is estimated within-series and causally, and no cross-series constant is fitted anywhere. That is one of the few externally-proposed checks this project passed without a correction.</p>
+<p class="eyebrow">Ceiling</p>
+<h2 id="performance-is-bounded-by-series-count-and-the-corpus-is-fix">Performance is bounded by series count, and the corpus is fixed</h2>
+<p>Training on random subsets of the corpus, replicated across three independent subset draws, produces a curve that is concave and unusually well behaved.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Training series</th>
+<th>Seed 0</th>
+<th>Seed 1</th>
+<th>Seed 2</th>
+<th>Mean</th>
+<th>SD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>59.437</td>
+<td>58.505</td>
+<td>59.224</td>
+<td>59.055</td>
+<td>0.489</td>
+</tr>
+<tr>
+<td>2,500</td>
+<td>61.462</td>
+<td>61.118</td>
+<td>61.879</td>
+<td>61.487</td>
+<td>0.381</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>62.451</td>
+<td>63.045</td>
+<td>62.075</td>
+<td>62.524</td>
+<td>0.489</td>
+</tr>
+<tr>
+<td>7,500</td>
+<td>63.199</td>
+<td>—</td>
+<td>—</td>
+<td>63.199</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">A single unreplicated draw had produced an <em>accelerating</em> curve — +0.81 across a 2× increase then +1.77 across a 1.5× increase. Learning curves decelerate; the acceleration was the last point's noise.</p>
+<p>Regressing on <code>1/√n</code> gives <strong>AUC ≈ 65.6 − 206/√n</strong>, predicting the interior points to within 0.03 and 0.14. The load-bearing quantity is the coefficient, not the asymptote: <em>b</em> = 206 is a per-series estimation error that shrinks only with more series. Going from 7,500 to the full 10,000 is worth about +0.3, and that is the entire remaining value of the data that exists.</p>
+<p>Rows per series saturate at 96 (160 buys +0.05) and boosting rounds saturate by 400, declining past 1,100. Every direction that reduces model capacity — fewer leaves, larger leaf minima, heavier L2, stronger subsampling — measures worse.</p>
+<p class="eyebrow">Structure</p>
+<h2 id="the-feature-bank-sits-at-a-stationary-point-in-feature-count">The feature bank sits at a stationary point in feature count</h2>
+<p>Three results triangulate the same thing. Cutting the bank by gain rank hurts monotonically, so nothing in it is redundant. Adding 768 weak features cost 0.43. And blocks that each measure positive individually get <em>worse</em> as they are combined.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Added features</th>
+<th>TS-AUC</th>
+<th>vs base</th>
+<th>Per added feature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base</td>
+<td>0</td>
+<td>60.568</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>+ sr</td>
+<td>11</td>
+<td>60.765</td>
+<td>+0.197</td>
+<td>+0.0179</td>
+</tr>
+<tr>
+<td>+ pit + sr</td>
+<td>75</td>
+<td>60.699</td>
+<td>+0.131</td>
+<td>+0.0017</td>
+</tr>
+<tr>
+<td>+ minmax + pit + sr</td>
+<td>107</td>
+<td>60.637</td>
+<td>+0.069</td>
+<td>+0.0006</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Implied marginal variance cost of roughly 0.0013 AUC per added feature. A block pays only if its information density exceeds that.</p>
+<p>The practical rule: candidates must be small. A block of 11 features can pay for itself; a block of 700 cannot, regardless of what it measures.</p>
+<p class="eyebrow">Negative results</p>
+<h2 id="four-things-the-data-is-not">Four things the data is not</h2>
+<p><strong>Breaks are not mean shifts.</strong> An oracle handed the exact post-break window and scoring a mean-shift statistic reads 50.2–51.3 at <em>every</em> elapsed length, including 500+ observations. Level changes carry nothing; the signal is variance and tail mass.</p>
+<p><strong>The score does not decay.</strong> AUC by elapsed-since-break rises monotonically from 51.1 (1–5 steps) to 68.7 (500+), and is flat in absolute step <em>t</em> once elapsed is held fixed. There is no windowed-statistic bump and no concentrated blind spot: loss tracks weight share, and the largest single cell holds 2.1 of 38.8 total loss points.</p>
+<p><strong>Features constant within a series are structurally harmful.</strong> Thirty-three history descriptors — moments, autocorrelation decay, GARCH persistence, Hurst, tail index — measured <strong>−1.277</strong>, CI <code>[−2.032, −0.477]</code>. The metric only ever compares series at a fixed <em>t</em>, so a constant-within-series feature can only reorder series wholesale, and there is no series-level signal to exploit (holdout AUC 50.05 for &quot;does this series break at all&quot;).</p>
+<p><strong>Null-estimation noise is real and does not cost score.</strong> Each feature is a quantile against a null built from overlapping rolling windows of the history, leaving as few as two independent windows at w=640; 20–23% of a large-window feature's variance is estimation noise, and the one channel already on a bounded PIT scale is four times cleaner. Removing that noise entirely — a simulated universal null with zero per-series estimation error — measured <strong>+0.016</strong>, CI <code>[−0.165, +0.213]</code>. A measured defect in feature construction is not automatically a defect that costs AUC: 1,728 correlated features average most per-feature noise away.</p>
+<p class="eyebrow">Generator</p>
+<h2 id="what-ar-garch-cannot-reproduce-about-the-real-process">What AR–GARCH cannot reproduce about the real process</h2>
+<p>Fitting AR(p)–GARCH(1,1) to each series' break-free history and simulating fresh full-length paths reproduces the marginal and dependence structure closely.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Statistic</th>
+<th>Real</th>
+<th>Bootstrap innovations</th>
+<th>Parametric skew-t</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kurtosis</td>
+<td>5.72</td>
+<td>5.64</td>
+<td>4.23</td>
+</tr>
+<tr>
+<td>lag-1 autocorrelation</td>
+<td>+0.119</td>
+<td>+0.121</td>
+<td>+0.116</td>
+</tr>
+<tr>
+<td>vol clustering, acf|x|</td>
+<td>+0.667</td>
+<td>+0.668</td>
+<td>+0.659</td>
+</tr>
+</tbody>
+</table></div>
+<p>Yet a discriminator still separates generated from real at 0.670. Ranking which features do the separating localises the deficiency precisely:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Gain</th>
+<th>Stream</th>
+<th>Statistic</th>
+<th>Window</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.88%</td>
+<td>normal-score</td>
+<td>|x| &gt; 2</td>
+<td>20</td>
+</tr>
+<tr>
+<td>0.79%</td>
+<td>AR(5) residual</td>
+<td>sign alternation</td>
+<td>10</td>
+</tr>
+<tr>
+<td>0.64%</td>
+<td>normal-score</td>
+<td>|x| &gt; 1</td>
+<td>10</td>
+</tr>
+<tr>
+<td>0.59%</td>
+<td>GARCH-standardised</td>
+<td>|x| &gt; 2</td>
+<td>10</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The separation is diffuse and concentrated at short horizons: tail-exceedance clustering and sign alternation over 10–20 steps — exactly the structure that independent resampling of innovations destroys.</p>
+<p>That is a statement about the data-generating process rather than about the model: the real series carry short-horizon tail and sign dependence that a conditionally-Gaussian AR–GARCH with independent innovations does not produce.</p>
+<p>A discriminator is a proxy, though, and its threshold is a judgement call. The question that actually decides whether generated data is usable is whether training on it transfers, and that is directly measurable: fit the production model on synthetic series only, then score it on the real corpus. No real data touches training, so no folds are needed.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Training data</th>
+<th>Series</th>
+<th>TS-AUC on the real 10,000</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>real (out-of-fold)</td>
+<td>5,000</td>
+<td>60.568</td>
+<td>—</td>
+</tr>
+<tr>
+<td>synthetic, block bootstrap</td>
+<td>9,000</td>
+<td>59.146</td>
+<td>−1.422</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The synthetic arm trained on 1.8× more series. On volume alone the learning curve predicts it should lead by roughly +0.6, so the like-for-like deficit is nearer −2.0: nine thousand generated series are worth materially less than five thousand real ones.</p>
+<p>The discriminator and the transfer test disagree in emphasis — 0.670 reads as &quot;partially faithful&quot;, while the transfer number reads as a collapse. The transfer number is the one that binds, because it measures the quantity actually at stake.</p>
+<p class="eyebrow">Mechanism</p>
+<h2 id="the-model-s-power-is-cross-channel-and-it-widens-with-elapse">The model's power is cross-channel, and it widens with elapsed</h2>
+<p>One measurement explains every result below it, and it is worth stating on its own because it <em>predicts</em> them rather than rationalising them afterwards.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>elapsed since break</th>
+<th>one channel, 8 windows (8 features)</th>
+<th>full bank (1,728 features)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–5</td>
+<td>51.38</td>
+<td>51.30</td>
+</tr>
+<tr>
+<td>6–20</td>
+<td>52.97</td>
+<td>53.21</td>
+</tr>
+<tr>
+<td>21–50</td>
+<td>55.28</td>
+<td>56.31</td>
+</tr>
+<tr>
+<td>51–100</td>
+<td>57.77</td>
+<td>59.65</td>
+</tr>
+<tr>
+<td>101–250</td>
+<td>60.55</td>
+<td>64.00</td>
+</tr>
+<tr>
+<td>250+</td>
+<td>62.02</td>
+<td>66.65</td>
+</tr>
+<tr>
+<td><strong>gain across elapsed</strong></td>
+<td><strong>+10.64</strong></td>
+<td><strong>+15.35</strong></td>
+</tr>
+<tr>
+<td><strong>overall TS-AUC</strong></td>
+<td><strong>58.77</strong></td>
+<td><strong>61.51</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Identical 5-fold protocol over the same 10,000 series, same rows, rounds and leaves — the only difference is how many channels and streams each sees. An earlier version of this comparison trained the single-channel arm on 1,300 series against a bank trained on 8,000, which entangled breadth with training size and overstated the gap by 3.7 points.</p>
+<p>Eight features — one channel, one stream, eight window scales — reach <strong>58.77</strong>. The full 1,728-feature bank reaches <strong>61.51</strong>. The marginal value of the other 1,720 features is <strong>+2.74</strong>, and the breadth that buys it accounts for 31% of the model's gain across elapsed (+10.64 for one channel against +15.35 for the bank).</p>
+<p>Two things follow. The bank is enormously redundant, which is why cutting it by gain importance hurts monotonically and yet a differently-constructed small set can beat it. And its span is already wide enough that a single corrected statistic is very likely to lie inside it — which is the absorption mechanism, and predicts the four zeros above rather than explaining them afterwards.</p>
+<p class="eyebrow">The general finding</p>
+<h2 id="a-wide-correlated-bank-routes-around-structural-defects">A wide correlated bank routes around structural defects</h2>
+<p>Nine defects were located and measured. Each was real, each had its worth estimated <em>before</em> a fix was attempted, and each fix returned approximately nothing. The predicted column is the point of the table: these are not vague hunches that failed, they are effects whose size was derived from the measurement itself.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Defect</th>
+<th>How it was measured</th>
+<th>Predicted</th>
+<th>Actual</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>null-estimation noise</td>
+<td>split-half: 20–23% of large-window feature variance at w ≥ 320 is estimation error</td>
+<td>+1.4</td>
+<td>+0.016</td>
+</tr>
+<tr>
+<td>↳ second, independent fix</td>
+<td>same defect, Newey–West shrinkage instead of a simulated universal null</td>
+<td>+1.4</td>
+<td>−0.20</td>
+</tr>
+<tr>
+<td>reference-frame drift</td>
+<td>between-series sd 0.332 vs within-series 0.116; benign drift of 0.307 exceeds the median break of 0.194</td>
+<td>+0.75</td>
+<td>+0.010</td>
+</tr>
+<tr>
+<td>window–elapsed mismatch</td>
+<td>the optimal window marches 5 → 20 → 40 → 160 with elapsed, which is unobservable at inference</td>
+<td>+2.8</td>
+<td>absorbed</td>
+</tr>
+<tr>
+<td>window-axis enumeration</td>
+<td>1,728 cells come from a complete outer product; collapsing the window axis to slope / curvature / max / argmax gives 384 columns that reach 60.04 alone</td>
+<td>+1.5</td>
+<td>−0.007</td>
+</tr>
+<tr>
+<td>stream composition</td>
+<td>six streams are substitutes, not stages: none is whitened. AR(12) fixes the mean (5.7% Ljung-Box rejection) and GARCH fixes variance (18.1%) on different branches; composing them gives 6.2% / 18.4%, dominating both</td>
+<td>+0.1 to +0.3</td>
+<td>+0.128, CI [−0.10, +0.38]</td>
+</tr>
+<tr>
+<td>GBM's own errors</td>
+<td>a recurrent model given the GBM score, its running max and its deviation from running min, trained to correct it</td>
+<td>+0.4</td>
+<td>+0.095</td>
+</tr>
+<tr>
+<td>window-ladder hole</td>
+<td>a single w=5 feature scores 53.44 at elapsed 1–5, beating the whole 1,728-feature bank's 51.30</td>
+<td>+2.14 in bucket</td>
+<td>+0.06</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">TS-AUC points, all at n=10,000 out-of-fold. &quot;Absorbed&quot; means an oracle handed the correct window still lost to the bank by 1.97 weighted.</p>
+<p>Four fail by one mechanism and two by another, and the split is the useful part.</p>
+<p><strong>Absorption.</strong> With 16 channels across six whitening streams at eight window scales, the model can already form any single corrected statistic implicitly — the corrections were vectors already inside the bank's span. The decisive evidence is cross-channel: one channel's eight windows gain 7 AUC points from elapsed 1–5 to 250+, while the full bank gains 15. Essentially all of the bank's power is the cross-channel combination, and it <em>widens</em> with elapsed — so a corrected single statistic competes against precisely the thing it cannot reproduce.</p>
+<p><strong>Weight share.</strong> Two defects were not absorbed — the fix worked, and landed where the metric was not looking. The shortest window is 10, so at elapsed 3 that feature averages seven pre-break observations with three post-break ones, and a w=5 feature genuinely beats the entire bank in that slice; but elapsed 1–5 carries 2.9% of the weight, so the repair is worth six hundredths of a point. The stacked recurrent model has the same shape: it lifts every short-elapsed bucket (+0.48, +0.39, +0.20, +0.08) and slightly degrades the long ones (−0.10, −0.03), learning real structure in where the GBM errs — and nets to +0.048, because the buckets it improves hold 25% of the weight and the ones it degrades hold 57%.</p>
+<p>Absorption and weight share are different failures. The first says the correction was already available; the second says it was genuinely new and pointed at the wrong part of the metric. Both end at zero, and only the second is worth revisiting if the metric's weighting ever changes.</p>
+<p><strong>Independently replicated.</strong> The same phenomenon appears in an unrelated pipeline: a competitor measured +0.0003 AUC per doubling of column count, found his best ten columns of 89 reached 0.6264 against 0.6289 for all 89, and — most directly — built 132 columns from a completely different recipe (six transforms, two base series, eight statistics, no whitening in common) that reached 0.6199 alone and added <strong>+0.0007</strong> to his existing set. Different construction, same content. Seven instances here and three there.</p>
+<blockquote>
+<p><strong>Measuring a defect does not establish that fixing it pays.</strong> The path from defect to metric has to be measured too — through whatever else the model can already do, and through the share of the metric the defect actually touches.</p>
+</blockquote>
+<p class="eyebrow">Structural bound</p>
+<h2 id="two-measurements-say-the-loss-is-in-the-task-not-the-model">Two measurements say the loss is in the task, not the model</h2>
+<p>The ceiling arithmetic says where this representation ends. Two independent measurements say <em>why</em> it ends there, and neither is about feature engineering.</p>
+<p><strong>A directed test knows nothing extra.</strong> If the bank's columns were merely poorly combined, then telling the scorer <em>which</em> kind of break to look for should help. A competitor ran the test cleanly: an undirected detector against a detector given the true break type, both on the same series. Undirected +0.0191, directed +0.0191. The difference is exactly zero. Break-type knowledge — the single most valuable side-information available — converts to nothing. The loss is not in aiming.</p>
+<p><strong>Time-integration is where it goes.</strong> Scored at the true break point with the true type, his detector reaches an AUC in the high 0.7s. Scored under the actual metric, which integrates over every step of the online segment including all the steps before the break exists, it reads 0.63. About <strong>82%</strong> of the available signal is destroyed by the τ-integration itself, and no representation can recover it, because on the steps in question there is nothing yet to detect.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>AUC</th>
+<th>What is lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>oracle at the true break, true type</td>
+<td>~0.78</td>
+<td>—</td>
+</tr>
+<tr>
+<td>same, but type unknown</td>
+<td>~0.78</td>
+<td>0 (measured, not assumed)</td>
+</tr>
+<tr>
+<td>integrated over all t (the actual metric)</td>
+<td>~0.63</td>
+<td>~82% of the excess over 0.5</td>
+</tr>
+<tr>
+<td>achieved by a fitted model</td>
+<td>0.626</td>
+<td>~10% oracle-to-feature</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Numbers from a competitor's independent pipeline; the shape, not the third decimal, is the finding.</p>
+<p>This reframes the whole leaderboard. The distance from 0.63 to 0.78 is not headroom — it is the metric's definition. What separates competitors is the last ~10%, the conversion from an oracle statistic to a causally-computable feature, and that is a much smaller room than the raw gap suggests.</p>
+<p class="eyebrow">Retraction</p>
+<h2 id="the-ceiling-this-document-was-built-around-does-not-exist">The ceiling this document was built around does not exist</h2>
+<p>An earlier version of this page reported a fitted law of <code>65.6 − 206/√n</code>, an infinite-data ceiling of 64.19, and a convergence with a competitor's independently-derived 64.34 — two unrelated representations apparently agreeing on where the problem ends. That was the headline finding. It is withdrawn.</p>
+<p>The curve behind it was measured on a 576-feature cache rather than the shipped 1,728, on a single split with 2,500 validation series rather than out-of-fold, and was recorded at the time as reading about 2.2 optimistic. It was remeasured on the shipped configuration — six training sizes, four independent subsample seeds each, all 10,000 series scored out of fold at every size, so only the training set moves. The rebuilt curve does not give a different ceiling. It gives no ceiling at all.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>exponent c, held fixed</th>
+<th>implied ceiling</th>
+<th>rmse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.20</td>
+<td>67.12</td>
+<td>0.304</td>
+</tr>
+<tr>
+<td>0.30</td>
+<td>64.50</td>
+<td>0.360</td>
+</tr>
+<tr>
+<td>0.50 — the √n assumption</td>
+<td>62.42</td>
+<td>0.470</td>
+</tr>
+<tr>
+<td>0.575 — the competitor's fitted value</td>
+<td>62.02</td>
+<td>0.510</td>
+</tr>
+<tr>
+<td>0.70</td>
+<td>61.55</td>
+<td>0.573</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">For fixed c the model is linear in the other two parameters, so each row is an exact least-squares solution rather than an optimiser's stopping point.</p>
+<p>Fitting all three parameters freely returns <code>c = 0.000</code> and <code>A = 16431</code> — the degenerate direction in which the curve flattens to a constant and the asymptote runs to infinity. That is not an exponent estimate; it is the optimiser reporting that the data does not constrain one. Profiling properly, the 95% region for c is <strong>[0.05, 0.40]</strong> and the implied ceiling spans <strong>[63.2, 90.9]</strong>. A ceiling of 90.9 is impossible on a problem whose oracle — scored at the true break with the true break type — sits near 78.</p>
+<blockquote>
+<p><strong>Six points over a 16× range cannot locate an asymptote.</strong> The original 64.19 was not a measurement that later proved wrong. It was a number produced by a procedure that could not have produced a reliable one, from a curve that was independently defective. Its agreement with a competitor's 64.34 was coincidence dressed as replication, and it was published as this project's central result.</p>
+</blockquote>
+<p>What the rebuilt curve does support is interpolation near the measured points, where no asymptote is involved. Going from 8,000 training series to 10,000 is worth <strong>+0.11 to +0.27</strong> across every plausible exponent; 10,000 to 20,000 is worth <strong>+0.24 to +0.75</strong>. Those are stable because they are local.</p>
+<p>One further caution for anyone fitting this. The leave-one-out check — fit the first k points, predict the next — <strong>undershoots at every k and every exponent</strong>, by +0.19 to +0.97. Curves in this family systematically underpredict the next point within the measured range, which means their extrapolations beyond it are not merely uncertain but biased in a direction the fit does not disclose.</p>
+<p>The practical position is unchanged and never depended on the ceiling: candM scores 61.95 against a harness reading 61.508 at n = 8,000, and every defect in this document returned nothing. What is gone is the claim to know where the problem ends.</p>
+<p class="eyebrow">Ledger</p>
+<h2 id="every-candidate-and-how-it-ended">Every candidate, and how it ended</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Effect</th>
+<th>Interval / note</th>
+<th>Basis</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shiryaev–Roberts features</td>
+<td>+0.203</td>
+<td>flips to −0.167 on disjoint half</td>
+<td>measured</td>
+<td>retracted</td>
+</tr>
+<tr>
+<td>PIT tail channels</td>
+<td>+0.168</td>
+<td>[−0.050, +0.361]</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>rolling min/max</td>
+<td>+0.149</td>
+<td>[−0.115, +0.426]</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>omnibus PIT (AD/CvM/KS/energy)</td>
+<td>+0.016</td>
+<td>[−0.165, +0.213]</td>
+<td>measured</td>
+<td>flat</td>
+</tr>
+<tr>
+<td>within-step ranking objective</td>
+<td>−0.04</td>
+<td>lambdarank, t-groups</td>
+<td>non-measurement</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>shrunk (Newey–West) null</td>
+<td>−0.20</td>
+<td>cloud, below its own noise</td>
+<td>non-measurement</td>
+<td>undetermined</td>
+</tr>
+<tr>
+<td>per-series calibration</td>
+<td>−0.86 to −4.5</td>
+<td>four independent constructions</td>
+<td>diagnostic</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>history conditioning</td>
+<td>−1.277</td>
+<td>[−2.032, −0.477]</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>augmentation by re-partitioning</td>
+<td>−1.98</td>
+<td>[−3.44, −0.50]</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>feature-bank reduction</td>
+<td>−0.09 to −1.84</td>
+<td>monotone in cut depth</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>capacity reduction (6 axes)</td>
+<td>all negative</td>
+<td>leaves, min-leaf, L2, sampling</td>
+<td>non-measurement</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>change-point localisation</td>
+<td>−1.33</td>
+<td>oracle window vs fixed grid</td>
+<td>diagnostic</td>
+<td>confounded</td>
+</tr>
+<tr>
+<td>training on generated series</td>
+<td>−1.42</td>
+<td>−2.0 adjusted for training volume</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>within-online contrast</td>
+<td>+0.010</td>
+<td>read +0.641 until a lookahead leak was removed</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>GRU, independent model class</td>
+<td>+0.069</td>
+<td>57.5 standalone, within-t corr 0.501</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>GRU stacked on the GBM score</td>
+<td>+0.095</td>
+<td>[−0.028, +0.213]; both disjoint halves positive</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>diagonal state-space model (LRU)</td>
+<td>+0.143</td>
+<td>+0.215 before the blend weight was fitted out-of-sample</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>within-t pairwise logistic objective</td>
+<td>−0.006</td>
+<td>CI [−0.212, +0.208], paired on identical folds/rows; pointwise loss already the metric's surrogate</td>
+<td>measured</td>
+<td>flat</td>
+</tr>
+<tr>
+<td>ExtraTrees on rank-gauss inputs</td>
+<td>+0.010</td>
+<td>CI [−0.111, +0.142] over the raw-input forest; locally identical</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>second-stage GBM on the narrow substrate's score</td>
+<td>−0.900</td>
+<td>CI [−1.354, −0.439]; ~0.3 of it is the harness (ties, double-blend), the rest a learned t-offset the metric already balances</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>random-projection control, 140 cols (SR increment)</td>
+<td>+0.526</td>
+<td>CI [+0.268, +0.771]; equals the HOSVD projection's +0.58 — width alone governs absorption</td>
+<td>measured</td>
+<td>diagnostic</td>
+</tr>
+<tr>
+<td>140-col projection + SR (candSUB, #28)</td>
+<td>+0.455 local / <strong>−0.21 cloud</strong></td>
+<td>run as a measurement outside the ship rule; second structural reversal</td>
+<td>measured · cloud pair</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>140-col projection + SR + four repairs vs candM (the substrate endpoint)</td>
+<td>+0.098</td>
+<td>CI [−0.486, +0.654]; halves split; repairs alone −0.357; ship bar fixed in advance not met</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>404-column stack (aggregate + calibrated SR) vs the bank</td>
+<td>+0.48 at 5k / <strong>-0.076</strong> at 8k</td>
+<td>learning-curve crossover; deployment size favours the bank; no read spent</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>ExtraTrees leaf 20 (candT2, #27)</td>
+<td>+0.574</td>
+<td>never run on the cloud after candT read −0.37</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>ExtraTrees blend, second model class (candT, #26)</td>
+<td>+0.399 local / <strong>−0.37 cloud</strong></td>
+<td>cleared the full local rule; 61.58 vs 61.95 on 10,000 test series</td>
+<td>measured · cloud pair</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>16-model ensemble (cloud)</td>
+<td>+0.01</td>
+<td>predicted +0.03 locally before submission; 61.95 → 61.96</td>
+<td>measured · cloud pair</td>
+<td>dead</td>
+</tr>
+<tr>
+<td>calibrated two-channel SR</td>
+<td>+0.087</td>
+<td>CI [−0.155, +0.302] at n=10,000; sign holds on both halves, B excludes zero</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>composed whitening stream (AR12 + GARCH, in place)</td>
+<td>+0.128</td>
+<td>CI [−0.102, +0.384]; predicted +0.1 to +0.3 before building</td>
+<td>measured</td>
+<td>not shown</td>
+</tr>
+<tr>
+<td>window-axis aggregation</td>
+<td>−0.007</td>
+<td>384 aggregates score 60.04 alone, add nothing</td>
+<td>measured</td>
+<td>dead</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Effects in TS-AUC points. <strong>Basis</strong> separates what this project actually measured from what it once recorded as an answer: <em>measured</em> = paired bootstrap interval at n = 10,000 out of fold (or a cloud read called in advance); <em>non-measurement</em> = judged on the single 2,500-series split of the early phase, whose paired standard error was about 0.3 and which later proved a 2.55 SD outlier, or read on the cloud below its ±0.19 resolution, or never given an interval — these rows carry a sign, not a result; <em>diagnostic</em> = an oracle or confounded construction that was never a candidate. &quot;Not shown&quot; marks a measured positive whose interval includes zero, distinct from a measured negative.</p>
+<p class="eyebrow">Method</p>
+<h2 id="what-would-have-been-done-differently">What would have been done differently</h2>
+<p><strong>Fix the instrument before generating candidates.</strong> Roughly twenty candidates were judged on a harness that could not resolve them. That is not a series of wrong answers; it is a series of non-answers that were recorded as answers.</p>
+<p><strong>Require disjoint-sample replication, not a re-run.</strong> Re-running with fresh folds over the same series varies only fold noise and produces false reassurance. It did here.</p>
+<p><strong>Budget for multiplicity from the first candidate.</strong> With ~30 candidates and a per-estimate standard error near 0.10, a +0.20 winner is the null's expected maximum. Any single-comparison interval is the wrong yardstick once a search is under way.</p>
+<p><strong>Distinguish a defect from a cost.</strong> Feature-construction noise was measured precisely and correctly, and removing it bought nothing. A defect is worth fixing only when the path from defect to metric has itself been measured.</p>
+<p class="eyebrow">Post-mortem</p>
+<h2 id="the-false-positive-had-a-diagnosable-cause-and-fixing-it-was">The false positive had a diagnosable cause, and fixing it was worth a tenth of a point</h2>
+<p>A competitor reading the sign flip above proposed a specific cause rather than dismissing it as noise: the alternative family was probably placed above the bulk of real breaks, so the likelihood ratio would be driven entirely by whichever half of the corpus held the few large-amplitude ones — which is precisely a half-to-half sign flip. He had the same bug and named the fix. The alternative grid had never been calibrated against anything; it was chosen as a plausible range.</p>
+<p>Measuring the break-amplitude distribution on all 10,000 training series — 3,922 breaks with at least 60 usable points either side — confirmed it, and independently reproduced his three channels to within about 15%:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>channel</th>
+<th>his median</th>
+<th>here</th>
+<th>his p90</th>
+<th>here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scale |log σpost/σpre|</td>
+<td>0.109</td>
+<td>0.094</td>
+<td>0.404</td>
+<td>0.345</td>
+</tr>
+<tr>
+<td>mean shift</td>
+<td>0.064</td>
+<td>0.044</td>
+<td>0.211</td>
+<td>0.163</td>
+</tr>
+<tr>
+<td>dependence Δautocorrelation</td>
+<td>0.075</td>
+<td>0.057</td>
+<td>0.208</td>
+<td>0.168</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Two pipelines, different residualisation, same corpus. The offset is uniform across all three channels, which is what a residualisation difference looks like.</p>
+<p>Fitting a Beta by maximum likelihood to the PIT of post-break residuals against the pre-break residual ECDF located two defects:</p>
+<ul>
+<li>The nearest of the nine alternatives sat <strong>0.212</strong> from uniform in (a, b) while the median real break sits at <strong>0.133</strong> — above <strong>55%</strong> of real breaks.</li>
+<li><strong>corr(á, b́) at true breaks is 0.997</strong> and median |a−b| is 0.006, against 0.40–0.50 for the four asymmetric members. <strong>0.1%</strong> of breaks carry that much asymmetry: nearly half the mixture was aimed at a phenomenon this data does not contain, diluting the rest by log(9/5).</li>
+</ul>
+<p>That is a third independent line on the absent mean shift — his mean channel reads 0.507 standalone, the matched-window oracle found nothing, and the fitted Beta is symmetric to three decimals.</p>
+<p>The rebuild dropped the four dead members, placed eight symmetric members at the measured per-side quantiles, and added the channel the construction had never had: a Beta density on the PIT of a residual is a <em>marginal</em> alternative and can see a dependence change only through what it does to the marginal, so a conditional AR(1) channel was added and emitted separately rather than summed. The result inverts the original's failure mode:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th>n</th>
+<th>base</th>
+<th>+ calibrated SR</th>
+<th>Δ</th>
+<th>95% paired CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full corpus</td>
+<td>10,000</td>
+<td>61.508</td>
+<td>61.595</td>
+<td>+0.087</td>
+<td>[−0.155, +0.302]</td>
+</tr>
+<tr>
+<td>disjoint half A</td>
+<td>5,000</td>
+<td>60.645</td>
+<td>60.858</td>
+<td>+0.213</td>
+<td>[−0.128, +0.552]</td>
+</tr>
+<tr>
+<td>disjoint half B</td>
+<td>5,000</td>
+<td>61.031</td>
+<td>61.366</td>
+<td>+0.335</td>
+<td>[+0.087, +0.664]</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The original block flipped sign across these same two halves. The rebuild holds its sign on both, and half B excludes zero.</p>
+<p><strong>The failure mode changed, and that is the result.</strong> The original was unstable — it reversed sign on independent data, which is what an alternative family placed above the bulk of real breaks does when the likelihood ratio is carried by whichever half holds the few large-amplitude ones. The rebuild is stable and merely small: both halves positive, one excluding zero, and a full-corpus estimate too fine for the instrument to resolve. Those are different diagnoses, and the second one confirms the first was correctly identified. The prior-placement explanation predicted exactly this change before the rebuild was measured.</p>
+<p>It still does not ship, because the standing rule requires the interval to be clear of zero <em>at the full corpus</em>, and there it is not. The half estimates are larger than the full one for a reason that is visible in the table: both halves train on 4,000 series per fold against 8,000, and their bases are correspondingly weaker at 60.6 and 61.0 against 61.5. A block adds more to a bank that is less well fit. At the full corpus more of it is absorbed, and the full corpus is what the leaderboard trains on — so the halves overstate what shipping it would return. All three intervals overlap heavily and are consistent with a true effect near +0.1, which is below this instrument's resolution of ±0.19 and below the cloud's, meaning a submission spent reading it could not confirm it either.</p>
+<p>Two premises were checked rather than copied, and neither transferred. His τ-weighting correction, <code>log(m − mprev)</code>, fixes a geometric grid of suffix lengths; the recursion <code>Rt = (1 + Rt−1)Λt</code> expands to a unit-weight sum over every changepoint location and is already the exact uniform-over-τ mixture, so the fix is a no-op here. His rule against summing channels was already satisfied — but only on the amplitude axis, which is not what he meant.</p>
+<blockquote>
+<p><strong>A candidate that fails for an identified reason is a better result than one that merely fails to replicate.</strong> The defect was real, the fix was correct, and the effect at this corpus size is a tenth of a point. His calibrated block is worth +0.51 on a 119-column representation with no absorption capacity; the same correction on a 1,728-column bank returns +0.087. That is the eighth instance.</p>
+</blockquote>
+<p class="eyebrow">Selection</p>
+<h2 id="the-public-sample-s-own-noise-measured-directly">The public sample's own noise, measured directly</h2>
+<p>A public score is a model's true expected score plus a deviation specific to the fixed 10,000-series public sample. For a deterministic model that deviation is constant across re-runs, but it varies across models — so the way to measure it is to score several models of <em>identical expected quality</em> and take their spread. Four builds of candM differing only in the seed of the column-subset draw were made for that purpose; all four are read:</p>
+<div class="rows"><div class="row"><span class="k">seed 11 · candM</span><b>61.95</b><span class="n">the read on the leaderboard</span></div>
+<div class="row"><span class="k">seed 101 · #22</span><b>61.86</b><span class="n"></span></div>
+<div class="row"><span class="k">seed 303 · #24</span><b>61.86</b><span class="n"></span></div>
+<div class="row"><span class="k">seed 202 · #23</span><b>61.89</b><span class="n"></span></div>
+</div>
+<p>Standard deviation <strong>0.042</strong>, 95% interval [0.024, 0.158]. The implied inflation from picking the best of N submissions on this sample: <strong>+0.09 at N = 30, +0.11 at N = 100, +0.12 at N = 200</strong>; even at the interval's top, max-of-100 is +0.40. No one reaches the 64.6–65.8 band on that, and several competitors reach it in eleven to fifty submissions. <strong>That band is method.</strong> A smaller consequence: candM's 61.95 is the maximum of four equal-quality draws and carries about +0.06 of luck; the family's expected public score is 61.89.</p>
+<p class="eyebrow">Model class</p>
+<h2 id="the-first-candidate-to-clear-the-bar-was-not-a-feature-it-wa">The first candidate to clear the bar was not a feature. It was a second learner — and it did not transfer.</h2>
+<p>Every candidate above changed what the model was shown. This one changed what looked at it. Twelve LightGBM configurations had already been measured as twelve readings of the same thing — sixteen models against twelve bought +0.01 on the cloud. A competitor at 62.63 runs three model classes, and his +0.0007 for further capacity was measured on top of those three, so it says a fourth adds nothing to three, not that three equal one.</p>
+<p>ExtraTrees on the identical 1,728-column matrix, same folds, same row draw, trained on a third of each fold's rows in twelve minutes:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th>TS-AUC</th>
+<th>within-t corr. with the GBM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GBM, 12-config ensemble</td>
+<td>61.508</td>
+<td>—</td>
+</tr>
+<tr>
+<td>ExtraTrees, raw</td>
+<td>61.595</td>
+<td>0.813 Pearson · 0.767 Spearman</td>
+</tr>
+<tr>
+<td>ExtraTrees, temporally blended</td>
+<td>61.492</td>
+<td>0.826 Pearson · 0.786 Spearman</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Correlation is measured within each step t across alive series, the frame the metric scores in, and weighted by npos·nneg as the metric is.</p>
+<p>A correlation of 0.83 at equal strength is where the blend arithmetic turns over: above 0.85 nothing is recoverable regardless of standalone score. The rule fixed in advance was to report the correlation first and stop there if it was high — not to fit weights and see whether it looked good anyway. It was not high. So the weights were fitted on the half they do not score, in both directions:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>scheme</th>
+<th>fit A → score B</th>
+<th>fit B → score A</th>
+<th>cross-fitted, n = 10,000</th>
+<th>95% paired CI</th>
+<th>selection effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>probability mix, w ≈ 0.6</td>
+<td>+0.526</td>
+<td>+0.259</td>
+<td><strong>+0.399</strong></td>
+<td>[+0.156, +0.658]</td>
+<td>+0.007</td>
+</tr>
+<tr>
+<td>global-rank mix, w ≈ 0.5</td>
+<td>+0.493</td>
+<td>+0.280</td>
+<td><strong>+0.380</strong></td>
+<td>[+0.124, +0.654]</td>
+<td>+0.018</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">No in-sample weight anywhere in the scored numbers. Falsified by either half at or below zero, or by the interval including zero. Neither happened.</p>
+<blockquote>
+<p><strong>This is the KEEP that thirty feature candidates never produced.</strong> It is consistent with everything measured about the bank rather than in tension with it: the information was there and redundant, and a second inductive bias extracts a different projection of it than any amount of the first. The cloud will return less — every prior local→cloud offset says so — but this is the first candidate whose local number was earned under the full rule, so the cloud read is a measurement of the offset rather than of the candidate.</p>
+</blockquote>
+<p>Forest size is already saturated: 400 trees on the same rows and folds moves the cross-fitted gain from +0.399 to +0.422, CI [+0.184, +0.683] — two hundredths for twice the trees. The increment came from the second inductive bias, not from capacity.</p>
+<p><strong>Leaf size is the lever that moves.</strong> Holding trees at 200, the minimum leaf was swept after the fact and the sweep was pre-registered: three levels, a promotion bar of +0.55 set before the first ran, and any pick-the-best treated as the selection it is.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>min leaf</th>
+<th>ET standalone</th>
+<th>corr. with GBM</th>
+<th>cross-fitted blend</th>
+<th>95% CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>800</td>
+<td>61.19</td>
+<td>0.785</td>
+<td>+0.313</td>
+<td>[+0.066, +0.562]</td>
+</tr>
+<tr>
+<td>200 — shipped in candT</td>
+<td>61.49</td>
+<td>0.826</td>
+<td>+0.399</td>
+<td>[+0.156, +0.658]</td>
+</tr>
+<tr>
+<td>50</td>
+<td>61.81</td>
+<td>0.847</td>
+<td>+0.532</td>
+<td>[+0.235, +0.826]</td>
+</tr>
+<tr>
+<td>20 — shipped in candT2</td>
+<td>61.89</td>
+<td>0.847</td>
+<td>+0.574</td>
+<td>[+0.289, +0.874]</td>
+</tr>
+<tr>
+<td>200, max_features 0.15</td>
+<td>61.80</td>
+<td>0.864</td>
+<td>+0.496</td>
+<td>[+0.217, +0.798]</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Monotone across four levels of leaf size; from leaf 50 down the ExtraTrees alone outscores the 12-config GBM on a third of the rows. Correlation rose with shrinking leaves and then stopped at 0.847; widening the per-split feature draw instead pushed it past 0.85 for a smaller gain.</p>
+<p>Leaf 50 landed under the +0.55 bar and was not promoted on that number. What promoted it was the stricter test: the <em>increment over candT's own cross-fitted blend</em>, paired series by series, <strong>+0.133, CI [+0.051, +0.226]</strong>, both disjoint halves positive. That is the same rule every other verdict in this document was held to, applied to a difference between two keeps rather than between a keep and the baseline. Leaf 20 then promoted over candT by the same test (+0.175, CI [+0.042, +0.305]); its increment over leaf 50 is +0.042 with a CI spanning zero and both halves positive, and the tie-breaker written down before that test ran said to ship it. The two are indistinguishable; the rule, not the point estimate, chose. It shipped as candT2: the same twelve GBM configurations, a 4.4-million-node flattened forest, and a 0.6 weight, with the training path executed end to end and the determinism check passed before the push. The remaining axis, rows, closed the same day: training the forest on half the rows instead of a third leaves the standalone score unchanged to two decimals (61.889 vs 61.887), pushes the correlation to 0.851, and adds +0.018 with the halves splitting in sign. The forest is not data-limited; leaf size was the one lever, and it is spent where the correlation reaches the ceiling.</p>
+<p><strong>A third class did not add a second increment.</strong> An MLP on the same matrix — logit or rank-gauss inputs, two hidden layers, early-stopped on an inner split drawn by series — reaches 59.4–59.5, two points below either tree model, at a within-t correlation of 0.63 with ExtraTrees and 0.72 with the GBM. Low correlation is only worth something a model is strong enough to cash. Its cross-fitted marginal on top of the two-way blend is <strong>+0.011, CI [−0.080, +0.108]</strong>, with the two halves splitting in sign. The model-class axis paid once and closed, which is the same shape the competitor reported: three classes on his stack, a fourth adding +0.0007.</p>
+<p><strong>The one local window onto the test distribution disagreed, and was checked rather than believed or dismissed.</strong> The competition ships 100 test-kind series for local smoke tests. Scored there through the same streaming path, paired on identical series: candM 57.20, candT2 55.30 — the GBM component alone 57.26, the forest alone <strong>53.33</strong>, the blend degrading monotonically with its weight. Paired difference −1.90, CI [−4.00, +0.28]. Three explanations were tested. Series-length shift: falsified — training histories span the reduced set's range and the forest's edge is flat across length. Feature-range shift, the mechanism a random-threshold forest is exposed to and a quantile-binned GBM is not: falsified — the reduced set's rows fall in the training distribution's tails at 0.0073 against 0.0071 for a matched training sample. Noise: on 400 random 100-series subsets of the training corpus the same paired difference has sd 1.52, and a value at or below −1.90 occurs <strong>6.5%</strong> of the time under a true +0.5. So the reduced set is a fifth-percentile event with no mechanism behind it — unusual, not decisive — and its resolution for a paired increment is ±1.5, three times the effect being asked about. It is a smoke test for breakage. The 10,000-series cloud read is the measurement of transfer.</p>
+<blockquote>
+<p><strong>It read 61.58 against candM's 61.95: −0.37 at n = 10,000, outside the ±0.19 paired resolution.</strong> The blend was trained on the cloud with training forced and scored on its test series. Local +0.40 became cloud −0.37 — the most extreme entry in this project's local→cloud table and the first sign reversal on a candidate that had cleared the full local rule. The reduced set had been right. Two shift mechanisms were tested and falsified; the cause is not identified. What is established is narrower and more useful than a mechanism: a random-threshold forest fitted on these training series beats a quantile-binned GBM out of fold and loses to it on test-kind series, and nothing in the marginal feature distributions shows why. candM — the GBM alone — is the final form. The leaf-20 variant, which leans harder on the forest, was never run.</p>
+</blockquote>
+<p>Shipping it required one engineering step worth recording. Inference in this competition is streaming — one point at a time — so a scikit-learn <code>predict_proba</code> on single rows would cost about two milliseconds of interpreter overhead per step, three hours over the test set. The forest is instead flattened into the same node arrays the LightGBM trees already use and scored per step by the same compiled tree walk, with a mean-of-leaves reduction in place of the sigmoid-of-sum. It agrees with scikit-learn to 3×10−16, the streaming and batch paths agree exactly, and the released weights contain only arrays — no library object to version-match.</p>
+<p class="eyebrow">Structure</p>
+<h2 id="the-largest-signal-in-the-data-is-one-the-harness-correctly">The largest signal in the data is one the harness correctly hides</h2>
+<p>Series-level context — history length, raw scale, skew, kurtosis, autocorrelation — carries nothing: every covariate scores 50.1–50.9 on its own and correlates with break presence and timing below 0.015. The per-series whitening discarded no cross-sectional signal. But the break time is drawn as a fraction of the online length: corr(τ, T | broken) = 0.64, with τ/T quantiles 0.10 / 0.48 / 0.89. Among series alive at step t, P(broken by t) ≈ t/T.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>score</th>
+<th>TS-AUC, training OOF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>candM</td>
+<td>61.51</td>
+</tr>
+<tr>
+<td>1/T alone</td>
+<td>63.12</td>
+</tr>
+<tr>
+<td>candM + T prior, weight fitted on the opposite half</td>
+<td><strong>67.79</strong> (+6.29, cross-fitted)</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Above the public leaderboard's top. Usable only if T is observable at inference.</p>
+<p>It is not. The competition's scoring runner streams each online value as a single packet over a socket; the user-side iterator yields the next value only after the previous prediction has been returned and raises on any read-ahead; there is no length message. The online length is invisible to the model by construction. That is why the leaderboard's top sits near 66 rather than 68, and it is the correct design — a harness that exposed the online segment as a sized array would be measuring the generator's timing rule instead of detection. Recorded here because it is the largest structural fact about this data found in the project, and because knowing what the protocol protects is part of knowing what the scores mean.</p>
+<p class="eyebrow">Three checks</p>
+<h2 id="a-survival-prior-a-shift-and-a-stale-cache-each-checked-none">A survival prior, a shift, and a stale cache — each checked, none survived</h2>
+<p><strong>The survival prior.</strong> Because τ scales with T, surviving to step t is evidence about T, and a hazard P(τ ≤ t | T ≥ t) rises from 0.003 to 0.50 across the online segment. The proposal was that this prior, unusable directly, <em>interacts</em> with the evidence. It does not: it is a function of t alone, the metric ranks within t, and the temporal blend is linear, so at inference it is rank-neutral to four decimals (Δ = +0.0000, also at three times the logit). Used as a training offset it <strong>hurts</strong>: −0.461, CI [−0.819, −0.101] — the pair weights already balance every step, and forcing the offset distorts the fit. Closed on both channels.</p>
+<p><strong>A train/test shift.</strong> The largest local→cloud disagreement in the project (+0.40 to −0.37) invited the reading that the public set differs from training in a way only a second model class was sensitive to. A discriminator between training rows and the 100 public-test series' rows, split by series, scored <strong>0.975</strong> — with every top feature in one block. That was an artefact, and a precise one: the training rows came from a float16 cache and the test rows from a live computation; that block's values sit in the tens, where float16 spacing is 0.03–0.06, and a tree separates lattice-rounded from unrounded values trivially. With training rows computed live the discriminator reads <strong>0.523</strong>. No shift is detectable in the feature space.</p>
+<p><strong>A stale cache.</strong> For about two hours the quantisation was misread as the cache being out of date with the shipped code, which would have meant every local number since the cache was built had been scored on features the cloud never sees. Rebuilding that block live for all five million rows and re-running the model: identical in every column, and the out-of-fold predictions <strong>bit-identical</strong>. The instrument is intact. The misreading is kept here because it was published to the working record before it was checked, and the check is the point.</p>
+<p><strong>Two cheap recoveries, both informative as negatives.</strong> ExtraTrees refitted on rank-gauss inputs — the test of whether raw-threshold geometry was what failed to transfer — is locally indistinguishable from the raw-input forest: 61.887 standalone in both cases, increment <strong>+0.010, CI [−0.111, +0.142]</strong>. Whatever reversed on the cloud is not visible to a local instrument as a threshold effect. And the objective axis, closed earlier on a lambdarank attempt that carried position discounts the task does not want, was re-opened with the loss that matches the metric exactly — within-t pairwise logistic over (positive, negative) pairs at the same step: <strong>−0.006, CI [−0.212, +0.208]</strong> against the pointwise pair-weighted logloss on identical folds and rows. The pointwise loss already is the metric's surrogate; the axis is now closed on a measurement rather than a mismatch.</p>
+<blockquote>
+<p><strong>The ExtraTrees reversal remains unexplained.</strong> What is now established is what it is not: not a feature-space shift, not a cache artefact, not series length, not feature range. The honest residual is that a random-threshold forest fitted on these training series beats a quantile-binned GBM out of fold and loses to it on test-kind series, for a reason nothing in the marginal or joint feature distributions shows.</p>
+</blockquote>
+<p class="eyebrow">Open question</p>
+<h2 id="bank-width-may-be-costing-us-not-merely-failing-to-help">Bank width may be costing us, not merely failing to help</h2>
+<p>The sharpest quantitative statement of absorption in this document is not any of the eight defects. It is a single paired comparison across two pipelines: a competitor's calibrated Bayes/SR block is worth <strong>+0.51</strong> on his 119-column representation; the identical correction — same measured defect, same calibrated fix, same conditional AR(1) channel — returns <strong>+0.087</strong> on this 1,728-column bank. Same defect, same fix, <strong>six times smaller on the wider bank.</strong></p>
+<p>Read one way, that is absorption doing what it has done seven times before. Read the other way, it says a narrow representation retains the capacity to be <em>repaired</em>, and a wide one has spent that capacity on redundancy. If so, width is not neutral: it forecloses the class of improvement that has been reachable for him and unreachable here.</p>
+<p>It was then measured directly. The same calibrated 20-column block was added to three bases cut from the same cache and scored on the same folds:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>base</th>
+<th>columns</th>
+<th>base alone</th>
+<th>+ calibrated SR</th>
+<th>increment</th>
+<th>95% CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one channel, eight windows</td>
+<td>8</td>
+<td>51.46</td>
+<td>60.08</td>
+<td><strong>+8.62</strong></td>
+<td>[+7.64, +9.61]</td>
+</tr>
+<tr>
+<td>one stream, 16 channels × 8 windows</td>
+<td>128</td>
+<td>59.09</td>
+<td>60.84</td>
+<td><strong>+1.75</strong></td>
+<td>[+1.34, +2.22]</td>
+</tr>
+<tr>
+<td>the full bank</td>
+<td>1,728</td>
+<td>61.51</td>
+<td>61.60</td>
+<td>+0.09</td>
+<td>[−0.16, +0.29]</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Monotone, with non-overlapping intervals; the sign of the pre-registered prediction held. The 8-column row mostly measures the block's own standalone strength on a base that is nearly useless; the 128-column row is the meaningful one. Note the level after repair: 60.84 on 128 columns is still below the bank alone. Width forecloses repair — and width also earns its 61.5 before any repair is offered.</p>
+<p>This is recorded as an open question rather than a candidate because it is not actionable in the time remaining — testing it means rebuilding the representation narrow and re-deriving every block. It is the finding that would decide the design if this project were started over.</p>
+<p class="eyebrow">Unresolved</p>
+<h2 id="one-disagreement-that-did-not-dissolve">One disagreement that did not dissolve</h2>
+<p>Two pipelines measured which break types carry the signal and did not agree. His decomposition: dependence 54%, volatility 24%, tails 11%, mean 8%, variance 3%. This project's channel ablations put variance-family channels first and find mean shifts absent entirely.</p>
+<p>Only the mean-shift row agrees, and it agrees strongly — both find it near-worthless. The dependence/variance inversion is the live disagreement. The obvious dissolution is that the two are labelling the same phenomenon differently: a change in AR coefficients rewrites the unconditional variance, so a variance-sensitive channel would fire on a dependence break and be credited to variance. That was simulated directly — AR coefficient shifts at fixed innovation scale, then measuring what each channel picks up. <strong>It did not reproduce the inversion.</strong> The channels separate the two cases cleanly enough that relabelling cannot account for a 54-vs-3 split.</p>
+<p>So it stands unresolved, and it is the most interesting open item left. Either the attributions are measuring different things (his over break-type strata of a synthetic generator, these over feature-channel ablations on real series), or one pipeline sees something the other genuinely does not. It is stated here unreconciled rather than papered over, because a resolution would point at exactly the kind of representational difference the ceiling analysis says is the only thing left that matters.</p>
+<p class="eyebrow">The swing</p>
+<h2 id="nine-repairs-as-inventory-the-theory-held-and-the-bank-still">Nine repairs as inventory: the theory held, and the bank still won</h2>
+<p>If absorption is a property of width, then the repairs that returned nothing on 1,728 columns were not failures — they were corrections applied to a substrate that could not hold them, and on a narrow representation they are inventory. That is the one path in the project with a number attached above +1, and it was run as a gated program with the stopping rule written first: one pre-registered gate on the 384-column window-axis aggregate, and if it returned ≤ +0.15 the theory was dead and nothing else would be tried.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>step</th>
+<th>stack</th>
+<th>TS-AUC</th>
+<th>increment</th>
+<th>95% CI</th>
+<th>halves</th>
+<th>rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gate (NFOLD=5)</td>
+<td>agg + SR</td>
+<td>61.43</td>
+<td><strong>+1.39</strong></td>
+<td>[+1.00, +1.74]</td>
+<td>+1.29 / +1.49</td>
+<td>clears</td>
+</tr>
+<tr>
+<td>replicate (NFOLD=2)</td>
+<td>agg + SR</td>
+<td>61.05</td>
+<td><strong>+1.56</strong></td>
+<td>[+1.18, +1.95]</td>
+<td>+1.39 / +1.73</td>
+<td>clears</td>
+</tr>
+<tr>
+<td>repair 2</td>
+<td>+ reference-frame drift</td>
+<td>61.03</td>
+<td>−0.03</td>
+<td>[−0.49, +0.35]</td>
+<td>−0.35 / +0.30</td>
+<td>drop</td>
+</tr>
+<tr>
+<td>repair 3</td>
+<td>+ PIT tail channels</td>
+<td>61.17</td>
+<td>+0.12</td>
+<td>[−0.10, +0.29]</td>
+<td>+0.10 / +0.14</td>
+<td>drop — stop</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The gate cleared by nearly three times its prediction, replicated on a second fold assignment, and the two remaining deployable repairs added nothing even on a base with no absorption to blame. Two consecutive drops ended the program by rule.</p>
+<p>The final stack, 404 columns, then faced the bank it was meant to replace, paired on identical folds — and the answer depended on how much data each model was trained on:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>training series per model</th>
+<th>wide bank</th>
+<th>404-column stack</th>
+<th>stack − bank</th>
+<th>95% CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5,000 (NFOLD=2)</td>
+<td>60.57</td>
+<td>61.05</td>
+<td><strong>+0.48</strong></td>
+<td>[+0.03, +1.01]</td>
+</tr>
+<tr>
+<td>8,000 (NFOLD=5)</td>
+<td>61.51</td>
+<td>61.43</td>
+<td><strong>-0.076</strong></td>
+<td>[-0.546, +0.451]</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">A learning-curve crossover. From 5,000 to 8,000 training series the stack gains +0.38 and the bank gains +0.94. The deployed model trains on 10,000.</p>
+<blockquote>
+<p><strong>The theory held and the bank still won.</strong> Absorption is a property of width — the same twenty columns are worth +1.56 on 384 and +0.09 on 1,728 — and a narrow model with two repairs reaches the bank's level. But width's advantage grows with training size, which is precisely the regime the competition is scored in, and under the rule fixed before the program ran — beat the bank by more than a cloud read can miss, at deployment-like training size — the swing does not clear. No read was spent. What remains is a cleaner statement of the open question than the one it started from: width forecloses repair, and width earns its score by being data-hungry in a corpus large enough to feed it.</p>
+</blockquote>
+<p class="eyebrow">The substrate</p>
+<h2 id="a-140-column-projection-keeps-the-bank-s-level-and-loses-its">A 140-column projection keeps the bank's level and loses its absorption</h2>
+<p>The swing above used a hand-designed 384-column collapse. The principled version is a mode-wise projection of the 6×16×8×2 windowed tensor — two stream components, seven channel components, four window components, both emissions — plus truncated projections of the two recursive blocks: <strong>140 columns</strong>, every factor and scaler fitted on the training folds only, with the leak assertion in code. Two stream components carry 92% of the stream-mode variance, which is what &quot;six streams are substitutes&quot; looks like in a covariance matrix.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>comparison, 8,000 training series per model</th>
+<th>Δ</th>
+<th>95% CI</th>
+<th>halves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>140-column substrate alone vs the 1,728-column bank</td>
+<td>−0.125</td>
+<td>[−0.641, +0.377]</td>
+<td>−0.23 / −0.02</td>
+</tr>
+<tr>
+<td>calibrated SR appended to the substrate (the gate)</td>
+<td><strong>+0.580</strong></td>
+<td>[+0.322, +0.864]</td>
+<td>+0.68 / +0.48</td>
+</tr>
+<tr>
+<td>substrate + SR vs the bank</td>
+<td><strong>+0.455</strong></td>
+<td>[−0.010, +1.002]</td>
+<td>+0.45 / +0.46</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">The substrate scores within 0.13 of the bank on 8% of its columns — and accepts the same repair that the bank absorbs: +0.58 here, +0.09 there.</p>
+<p>A second, narrower projection — one stream component, eight channel, three window, both emissions, with the recursive blocks cut to twelve and four: <strong>64 columns</strong> — scores 61.00 alone and takes the same block at <strong>+0.70, CI [+0.40, +1.00]</strong>, halves +0.84 / +0.56. That puts four points on one curve:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>representation</th>
+<th>columns</th>
+<th>alone</th>
+<th>+ calibrated SR</th>
+<th>increment</th>
+<th>95% CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the full bank</td>
+<td>1,728</td>
+<td>61.51</td>
+<td>61.60</td>
+<td>+0.09</td>
+<td>[−0.16, +0.29]</td>
+</tr>
+<tr>
+<td>hand-built window-axis aggregate</td>
+<td>384</td>
+<td>60.04</td>
+<td>61.43</td>
+<td>+1.39</td>
+<td>[+1.00, +1.74]</td>
+</tr>
+<tr>
+<td>mode-wise projection, 2·7·4·2</td>
+<td>140</td>
+<td>61.38</td>
+<td>61.96</td>
+<td>+0.58</td>
+<td>[+0.32, +0.86]</td>
+</tr>
+<tr>
+<td>mode-wise projection, 1·8·3·2</td>
+<td>64</td>
+<td>61.00</td>
+<td>61.70</td>
+<td>+0.70</td>
+<td>[+0.40, +1.00]</td>
+</tr>
+<tr>
+<td>composed AR(12)+GARCH stream, no projection</td>
+<td>448</td>
+<td>61.04</td>
+<td>61.33</td>
+<td>+0.30</td>
+<td>[+0.09, +0.52]</td>
+</tr>
+<tr>
+<td><strong>random Gaussian projection — the control</strong></td>
+<td>140</td>
+<td>61.18</td>
+<td>61.71</td>
+<td><strong>+0.53</strong></td>
+<td>[+0.27, +0.77]</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">All at 8,000 training series per model on identical folds. Six representations, one of them a structureless control at the principled projection's width. The increment is monotone in column count; the control matches the projection.</p>
+<p>The control was pre-registered with its reading written first: if a random projection to 140 columns accepted the repair as well as the mode-wise one, then the tensor structure added nothing and width alone was the story. It did — +0.53 against +0.58, the same number. <strong>Absorption capacity is a function of how many columns a model has, not of what they mean.</strong> What the principled projection buys is level, not repairability: 61.38 against 61.18 alone, +0.46 against +0.20 over the bank once repaired. That is a cleaner statement than the project's general finding started with, and it was reached by running the experiment that could have overturned it.</p>
+<p>One more thing was tried on the substrate because absorption was absent there: a second-stage model on its own out-of-fold score and that score's running summaries. It lost <strong>−0.90, CI [−1.35, −0.44]</strong>. Part of that is the instrument — a tree's piecewise-constant output creates ties the metric scores at half credit, worth about 0.3 on a pass-through — and the rest is a step-index column that let the second stage learn a time-only offset the metric's pair weights already balance, the same mechanism that made a survival prior read −0.46 as a training offset. Stacking closes on a measurement.</p>
+<p>The prediction written before the first gate ran was that a projection this close to the bank's level would also retain its absorption, and read about +0.09. That was wrong, and it is recorded as wrong: level and absorption come apart. A representation can carry the bank's score without carrying its redundancy. The final endpoint — the substrate with every deployable repair, in one comparison against the shipped model, under a bar fixed in advance — then ran:</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>comparison, 8,000 training series per model</th>
+<th>Δ</th>
+<th>95% CI</th>
+<th>halves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>140-col substrate + SR vs the shipped model</td>
+<td>+0.455</td>
+<td>[−0.010, +1.002]</td>
+<td>+0.45 / +0.46</td>
+</tr>
+<tr>
+<td>+ the four remaining deployable repairs (336 cols) — <strong>the endpoint</strong></td>
+<td><strong>+0.098</strong></td>
+<td>[−0.486, +0.654]</td>
+<td>−0.28 / +0.48</td>
+</tr>
+<tr>
+<td>the four repairs' own contribution</td>
+<td><strong>−0.357</strong></td>
+<td>[−0.823, +0.163]</td>
+<td>−0.73 / +0.02</td>
+</tr>
+</tbody>
+</table></div>
+<p class="cap">Ship condition: point ≥ +0.40, interval lower bound above zero, both halves positive. Failed on all three. Nothing was built and nothing was pushed.</p>
+<blockquote>
+<p><strong>The repairs were not inventory. One of them was.</strong> The calibrated block transfers to every narrow substrate tried; the four uncalibrated blocks, stacked on a 140-column core, subtract a third of a point — they reintroduce width without the bank's data-hungry compensation, and the endpoint lands back where the bank already is. On the 384-column aggregate the same blocks had added nothing; on a projection they hurt. Absorption is a property of width, established four ways; so, it turns out, is the cost of width on a substrate that lacks the data to pay for it. The substrate with the one good repair, at +0.455 with its interval touching zero, is recorded as what a different pre-registration would have shipped — and was not promoted, because the bar was set to survive a local→cloud shrinkage that had already reversed one structural change in this project. It was then run anyway, as a measurement rather than a submission, once the quota had nothing else to do: trained on the cloud with training forced, it read <strong>61.74 against candM's 61.95</strong>. The second structural change to reverse. Local +0.455 became cloud −0.21, on a 100-series smoke test that had shown −0.4 — the right sign, again, at a resolution too coarse to act on.</p>
+</blockquote>
+<p>Two structural changes that cleared or nearly cleared every local rule have now reversed on the 10,000 test-kind series, for mechanisms that four separate tests could not find in the feature marginals. That converts a suspicion into a measured property of the instrument: out-of-fold evaluation on the training corpus rewards structural changes the public test set does not. It is also the sharpest explanation available for why the leaders' method is invisible from here — anything this pipeline can measure locally is, on the evidence, the kind of thing that does not carry.</p>
+<p class="eyebrow">Why they reverse</p>
+<h2 id="the-instrument-is-three-times-less-precise-for-structural-ch">The instrument is three times less precise for structural changes than it reports</h2>
+<p>Two structural changes cleared or nearly cleared the local rule and reversed on the public set: +0.40 to −0.37, +0.455 to −0.21. Before trying anything else, the reversal itself was investigated with what was on disk.</p>
+<p><strong>It is not a shift in the features.</strong> A series-level discriminator between training rows and the 100 labelled public series reads 0.523 on the bank; the repair block's twenty columns differ between the two by a Kolmogorov–Smirnov statistic of at most 0.057; the reversed models weight the same feature blocks as the shipped one, split for split.</p>
+<p><strong>It is not a shift in the breaks.</strong> On those 100 labelled public series the break rate is 0.53 against 0.50; the median scale amplitude is 0.088 against 0.094, inside what fifty-break subsamples of training produce, [0.061, 0.139]; mean shift, dependence change, break position τ/T, online and history lengths all sit inside the training ranges. The public series come from the same generator.</p>
+<p><strong>What is left is variance the instrument cannot see.</strong> Every interval in this document is a paired bootstrap over series <em>within one corpus</em>; it conditions on that corpus. A structural change — a different learner, a different representation — carries an additional component of variance <em>across</em> corpora that resampling within one cannot estimate. Two changes near +0.4 locally reading −0.2 to −0.4 on a second 10,000-series draw put that component's standard deviation near 0.4. For structural changes the paired resolution is therefore about ±0.6, not the ±0.19 quoted throughout, and a local gain would need to be near +0.8 to +1.0, interval clear, before it deserved a read. Nothing this project produced exceeded +0.6, and the width curve says nothing on this representation can.</p>
+<blockquote>
+<p><strong>The instrument's stated resolution was correct for feature changes and wrong by a factor of three for structural ones.</strong> That is the mechanism behind both reversals, it is why &quot;another substrate&quot; is not an experiment but another draw from the same process, and it is the third bound stated in the verdict below, now with its size measured.</p>
+</blockquote>
+<p class="eyebrow">Verdict</p>
+<h2 id="bounded-before-it-started-three-independent-ways">Bounded before it started, three independent ways</h2>
+<p>This project set out to move a leaderboard score and produced, instead, a measurement of why it could not. Three bounds, each established separately, each sufficient on its own.</p>
+<p><strong>The instrument cannot resolve the effects available.</strong> Paired resolution is ±0.19 at n = 10,000 out of fold and roughly ±0.19 on a cloud read; the early 2,500-series split was ±0.6 to ±1.2 and later proved a 2.55 SD outlier. Every effect this representation still has on offer is between +0.05 and +0.3. Thirty feature candidates produced one significant result, and it was the null's expected maximum.</p>
+<p><strong>The representation absorbs every repair.</strong> Nine measured defects, each with a fix built and validated, returned approximately nothing on 1,728 columns — and the same fix returned +1.75 on 128 columns and +0.51 on a competitor's 119. Absorption is not a failure of any one correction; it is a property of width, and width also earns the score the narrow bases cannot reach.</p>
+<p><strong>The task destroys most of the signal by construction.</strong> Integrating over every online step, including the ones before a break can be seen, costs 31% of this model's excess over chance and about 82% of a stronger oracle's. Break-type knowledge converts to exactly zero. The largest structural signal in the data — the break time's dependence on the online length, worth six points — is correctly invisible to any causal detector.</p>
+<p>The submission that stands is the GBM alone, retrained end to end on the organisers' hardware with training forced and scoring <strong>61.95</strong> — the same number its pushed weights had read, which is the reproducibility requirement met by construction rather than by argument. Its training took 1h45m and its inference 4h31m; the same inference step had earlier taken 2h13m on a different machine, a two-fold spread that cost two runs to learn.</p>
+<blockquote>
+<p><strong>None of these three is a property of the effort, and any one of them would have bounded the outcome alone.</strong> What the project could produce was a clean account of the bounds, held to a standard under which its own headline result was withdrawn and its only keep reversed on the measurement that counts. That account is the deliverable.</p>
+</blockquote>
+<p class="eyebrow">Handover</p>
+<h2 id="for-whoever-continues-this">For whoever continues this</h2>
+<p>The submission that stands is #25: twelve LightGBM configurations on the 1,728-column bank, 61.95 on the public set, retrained end to end on the organisers' hardware. Its weights, code and every experimental path (all switched off by default) are in <code>sub/</code>; the archived candidates and every out-of-fold score used in this document are in <code>ref/cache/</code>; the dated operational record is <code>STATUS.md</code>, and <code>HANDOVER.md</code> maps each result to the script and artefact behind it.</p>
+<p><strong>What not to repeat.</strong> Features on this bank are absorbed; nine measured defects and four repairs say so. A narrower substrate takes repairs and cannot be repaired past the bank at the corpus size that exists. A second learner, a survival prior, a pairwise objective, an explicit change-point posterior, a second-stage model, rank-transformed inputs, more trees or leaves or rows — each has a measured zero or a measured negative behind it, listed in the ledger with its basis.</p>
+<p><strong>What to carry.</strong> Breaks here are variance, tail and dependence changes; mean shifts are absent. The public series are the same generator as training on every axis that can be checked. The paired instrument resolves a feature change to ±0.19 and a structural change to about ±0.6, so a structural candidate needs roughly +0.8, interval clear, before a cloud read is worth spending; check it first on the 100 labelled test-kind series, which cannot measure a gain but have twice shown the sign of a loss.</p>
+<p><strong>What is open.</strong> Several competitors reach 64.6–65.8 in eleven to fifty runs, on a method none of these measurements touches. The one concrete lead is a competitor's 119-column recipe, requested and not yet shared. TabPFN as a meta-feature is the one untried axis with a plausible claim to being theirs; it was not started because it could not be built and validated inside the time that remained. Whatever the method is, it lives on an axis this project did not find — and the measurements above say where not to look for it.</p>
+<p class="eyebrow">Appendix</p>
+<h2 id="where-the-external-numbers-came-from">Where the external numbers came from</h2>
+<p>Every competitor figure quoted above — the +0.0003 per column doubling, the 132-column recipe adding +0.0007, the 0.6334 − 1.477/√n learning curve, the directed-test null, the τ-integration factor, the break-type decomposition and the contamination rule — comes from a public forum exchange during the competition, in which two independent pipelines compared ceiling estimates in the open.</p>
+<p>That exchange is why three of this document's conclusions are replications rather than single-pipeline results, and it is the reason the ceiling section can claim convergence at all. It cost something to have: publishing measured ceilings hands a direct competitor a map of where not to spend effort. The trade was made deliberately, on the view that a number confirmed from outside is worth more than a number held privately. Nothing in the exchange was taken on trust — each borrowed figure was checked for consistency against this project's own measurements before being quoted, and the one that could not be reconciled is the section immediately above.</p>
+<p><strong>Units.</strong> Every figure is in points of TS‑AUC × 100, confirmed from the scorer: it returns AUC on [0,1] and the reporting layer multiplies by 100. So +0.203 here is +0.00203 in AUC, and a competitor's +0.0051 in AUC is +0.51 of these points.</p>
+<p>Every figure above is a paired comparison on the same series, computed out-of-fold over the full 10,000-series corpus unless stated otherwise. Intervals are 95% percentile bootstrap over series.</p>
+
+  </article>
+
+  <footer><span>&copy; 2026 Harshveer Singh</span><span><a href="https://github.com/llStringll/llstringll.github.io/blob/master/adia/_src/anatomy-of-a-false-positive.md" target="_blank" rel="noopener">markdown source</a> &middot; <a href="/">home</a></span></footer>
+</main>
+</body>
+</html>
